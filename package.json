@@ -1,0 +1,22 @@
+{
+  "name": "threadfan",
+  "version": "0.1.0",
+  "description": "Inspect Codex subagent trees and check fan-out limits offline",
+  "type": "module",
+  "bin": {
+    "threadfan": "cli.js"
+  },
+  "files": [
+    "cli.js",
+    "demo"
+  ],
+  "scripts": {
+    "test": "node --test",
+    "demo": "node cli.js demo"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "repository": "github:ivannczai/threadfan",
+  "license": "MIT"
+}
