@@ -56,3 +56,22 @@ test('scopes report to a tree',t=>{
   assert.equal(r.status,0)
   assert.equal(JSON.parse(r.stdout)[0].agents,1)
 })
+test('summary omits identifiers and preserves limits',t=>{
+  const r=check(t,[...sample,meta('SECRET')],'--summary','--json','--max-agents','2')
+  assert.equal(r.status,2)
+  assert.deepEqual(JSON.parse(r.stdout),{
+    trees:2,agents:3,maxAgents:3,maxDepth:2,maxDirect:2,overLimit:1,incomplete:0,skipped:0
+  })
+})
+test('text summary excludes IDs for incomplete reports',t=>{
+  const r=check(t,[meta('SECRET','missing'),'bad'],'--summary')
+  assert.equal(r.status,1)
+  assert.match(r.stdout,/incomplete=1/)
+  assert.match(r.stdout,/skipped=1/)
+})
+test('bundled demo works outside the checkout',()=>{
+  const r=spawnSync(process.execPath,[join(process.cwd(),'cli.js'),'--demo','--summary','--json'],{cwd:tmpdir(),encoding:'utf8'})
+  assert.equal(r.status,0)
+  assert.equal(JSON.parse(r.stdout).agents,4)
+})
+test('demo rejects explicit directories',t=>rejected(check(t,sample,'--demo')))

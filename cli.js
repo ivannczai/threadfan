@@ -3,7 +3,7 @@ import {openSync,closeSync,readSync,readdirSync,lstatSync} from 'node:fs'
 import {join} from 'node:path'
 import {parseArgs} from 'node:util'
 
-const usage = 'threadfan DIRECTORY [--root ID] [--max-agents N] [--json]'
+const usage = 'threadfan (DIRECTORY | --demo) [--root ID] [--max-agents N] [--summary] [--json]'
 const valid = id => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(id)
 
 function* files(dir) {
@@ -36,14 +36,28 @@ function metadata(path) {
   } finally { closeSync(fd) }
 }
 
+function summarize(rows,skipped) {
+  const stats = {trees:rows.length,agents:0,maxAgents:0,maxDepth:0,maxDirect:0,overLimit:0,incomplete:0,skipped}
+  for (const row of rows) {
+    stats.agents += row.agents
+    stats.maxAgents = Math.max(stats.maxAgents,row.agents)
+    stats.maxDepth = Math.max(stats.maxDepth,row.depth)
+    stats.maxDirect = Math.max(stats.maxDirect,row.peak)
+    stats.overLimit += Number(row.over)
+    stats.incomplete += Number(row.incomplete)
+  }
+  return stats
+}
+
 function main() {
   const {values,positionals} = parseArgs({allowPositionals:true,options:{
-    root:{type:'string'},json:{type:'boolean'},help:{type:'boolean'},'max-agents':{type:'string'}
+    root:{type:'string'},json:{type:'boolean'},help:{type:'boolean'},'max-agents':{type:'string'},
+    summary:{type:'boolean'},demo:{type:'boolean'}
   }})
   if (values.help) return console.log(usage)
-  const [dir] = positionals
+  const dir = values.demo ? join(import.meta.dirname,'demo') : positionals[0]
   const limit = values['max-agents']
-  if (positionals.length!==1 || !lstatSync(dir).isDirectory() ||
+  if (positionals.length!==(values.demo ? 0 : 1) || !lstatSync(dir).isDirectory() ||
       (limit!==undefined && (!/^\d+$/.test(limit) || !Number.isSafeInteger(Number(limit))))) throw Error()
 
   const parents = new Map()
@@ -90,7 +104,11 @@ function main() {
   }
   rows.sort((a,b)=>b.agents-a.agents || a.root.localeCompare(b.root))
   if (skipped) console.error('Skipped JSONL files:',skipped)
-  if (values.json) console.log(JSON.stringify(rows))
+  if (values.summary) {
+    const stats = summarize(rows,skipped)
+    console.log(values.json ? JSON.stringify(stats) :
+      Object.entries(stats).map(([key,n])=>key+'='+n).join(' '))
+  } else if (values.json) console.log(JSON.stringify(rows))
   else for (const r of rows) {
     console.log(r.root,'| agents',r.agents,'| depth',r.depth,'| max direct',r.peak,
       r.over?'OVER':'',r.incomplete?'INCOMPLETE':'')
