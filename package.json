@@ -1,6 +1,6 @@
 {
   "name": "threadfan",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Inspect Codex subagent trees and check fan-out limits offline",
   "type": "module",
   "bin": {
@@ -8,6 +8,7 @@
   },
   "files": [
     "cli.js",
+    "dashboard.html",
     "demo"
   ],
   "scripts": {

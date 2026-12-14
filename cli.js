@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-import {openSync,closeSync,readSync,readdirSync,lstatSync} from 'node:fs'
+import {openSync,closeSync,readSync,readdirSync,lstatSync,readFileSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {parseArgs} from 'node:util'
 
-const usage = 'threadfan (DIRECTORY | --demo) [--root ID] [--max-agents N] [--summary] [--json]'
+const usage = 'threadfan (DIRECTORY | --demo) [--root ID] [--max-agents N] [--summary] [--json] [--html FILE]'
 const valid = id => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(id)
 
 function* files(dir) {
@@ -49,10 +49,20 @@ function summarize(rows,skipped) {
   return stats
 }
 
+function writeDashboard(path,rows,parents,skipped,limit,demo) {
+  const trees = rows.map(({root,depth,peak,nodes})=>{
+    const index = new Map(nodes.map(({id},i)=>[id,i]))
+    return {depth,peak,missing:!parents.has(root),parents:nodes.map(n=>index.get(n.parent) ?? -1)}
+  })
+  const data = JSON.stringify({trees,skipped,limit:Number(limit),demo:!!demo})
+  const template = readFileSync(join(import.meta.dirname,'dashboard.html'),'utf8')
+  writeFileSync(path,template.replace('/*REPORT*/',data),{flag:'wx',mode:0o600})
+}
+
 function main() {
   const {values,positionals} = parseArgs({allowPositionals:true,options:{
     root:{type:'string'},json:{type:'boolean'},help:{type:'boolean'},'max-agents':{type:'string'},
-    summary:{type:'boolean'},demo:{type:'boolean'}
+    summary:{type:'boolean'},demo:{type:'boolean'},html:{type:'string'}
   }})
   if (values.help) return console.log(usage)
   const dir = values.demo ? join(import.meta.dirname,'demo') : positionals[0]
@@ -104,11 +114,16 @@ function main() {
   }
   rows.sort((a,b)=>b.agents-a.agents || a.root.localeCompare(b.root))
   if (skipped) console.error('Skipped JSONL files:',skipped)
+  if (values.html!==undefined) {
+    try { writeDashboard(values.html,rows,parents,skipped,limit,values.demo) }
+    catch { console.error('Cannot create dashboard. Choose a new writable file.'); process.exitCode=1; return }
+  }
   if (values.summary) {
     const stats = summarize(rows,skipped)
     console.log(values.json ? JSON.stringify(stats) :
       Object.entries(stats).map(([key,n])=>key+'='+n).join(' '))
   } else if (values.json) console.log(JSON.stringify(rows))
+  else if (values.html) console.log('Dashboard created.')
   else for (const r of rows) {
     console.log(r.root,'| agents',r.agents,'| depth',r.depth,'| max direct',r.peak,
       r.over?'OVER':'',r.incomplete?'INCOMPLETE':'')
