@@ -1,15 +1,20 @@
 # Threadfan
 
+[![Tests](https://github.com/ivannczai/threadfan/actions/workflows/test.yml/badge.svg)](https://github.com/ivannczai/threadfan/actions/workflows/test.yml)
+[![npm](https://img.shields.io/npm/v/threadfan)](https://www.npmjs.com/package/threadfan)
+[![Downloads](https://img.shields.io/npm/dm/threadfan)](https://www.npmjs.com/package/threadfan)
+[![MIT](https://img.shields.io/badge/license-MIT-15634c)](https://github.com/ivannczai/threadfan/blob/main/LICENSE)
+
 Count the subagents spawned by a Codex task, inspect the tree offline and fail a script if the task exceeds a descendant budget.
 
 Node.js 22+. Zero dependencies. No network calls. Independent community tool.
 
 ## Try it
 
-Run the bundled example directly from the tagged GitHub source with Node.js 22+ and npm. The demo reads only synthetic files.
+Run the synthetic demo with npm, or install the CLI globally with `npm install -g threadfan`.
 
 ```sh
-npx --yes --package=https://codeload.github.com/ivannczai/threadfan/tar.gz/refs/tags/v0.2.0 threadfan --demo --summary
+npx --yes threadfan --demo --summary
 ```
 
 Expected result:
@@ -18,15 +23,26 @@ Expected result:
 trees=1 agents=4 maxAgents=4 maxDepth=2 maxDirect=2 overLimit=0 incomplete=0 skipped=0
 ```
 
-To inspect the code and exercise the budget check locally:
+## Offline dashboard
+
+![Threadfan mapping four descendants across two levels in a synthetic task](https://raw.githubusercontent.com/ivannczai/threadfan/main/docs/dashboard.png)
+
+From a checkout of this repository (v0.3.0 or newer):
 
 ```sh
 git clone https://github.com/ivannczai/threadfan.git
 cd threadfan
+node cli.js --demo --max-agents 5 --html demo-report.html
+```
+
+Open demo-report.html locally. Pick a tree and change the limit to explore different budgets. The report contains anonymized tree structure and counts. It omits IDs and transcripts. The graph draws up to 500 nodes per tree, while counts cover all nodes. Use a fresh filename for each report.
+
+```sh
+node cli.js "$HOME/.codex/sessions" --html local-report.html
 node cli.js demo --max-agents 3
 ```
 
-This synthetic example intentionally exits with code 2.
+The final command intentionally exits with code 2.
 
 ```text
 main | agents 4 | depth 2 | max direct 2 OVER
@@ -37,6 +53,22 @@ main | agents 4 | depth 2 | max direct 2 OVER
 ```
 
 Two agents report to main. The tests agent spawned two more, so the task exceeded its budget. Threadfan checks recorded activity. It cannot stop agents.
+
+## GitHub Action
+
+Run after your task has written its session files on the runner. Requires Bash and Node.js 22+. Keep private logs out of source control and artifacts.
+
+```yaml
+- uses: actions/setup-node@v4
+  with:
+    node-version: 22
+- uses: ivannczai/threadfan@v0.3.0
+  with:
+    directory: ./sessions
+    max-agents: '8'
+```
+
+The action prints summary counts only. It fails on incomplete scans or when any root exceeds the budget. See the [workflow tests](https://github.com/ivannczai/threadfan/blob/main/.github/workflows/test.yml) for both cases of a budget check.
 
 ## Inspect local sessions
 
@@ -70,4 +102,4 @@ Detailed output includes thread IDs. Use summary mode before sharing. No transcr
 
 Background: [Codex metadata](https://github.com/openai/codex/blob/main/codex-rs/thread-store/src/types.rs) and [forked histories](https://github.com/ccusage/ccusage/issues/897).
 
-Run `npm test` to verify changes. [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)
+Run `npm test` to verify changes. [Roadmap and call for testers](https://github.com/ivannczai/threadfan/issues/1) · [Starter tasks](https://github.com/ivannczai/threadfan/labels/good%20first%20issue) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)

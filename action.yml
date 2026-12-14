@@ -1,0 +1,19 @@
+name: Threadfan agent budget
+description: Check recorded Codex subagent counts without logging thread IDs
+inputs:
+  directory:
+    description: Directory containing session JSONL files on the runner
+    required: true
+  max-agents:
+    description: Maximum number of descendants per root
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Check descendant counts
+      shell: bash
+      env:
+        SESSION_DIR: ${{ inputs.directory }}
+        MAX_AGENTS: ${{ inputs.max-agents }}
+      run: |
+        node "$GITHUB_ACTION_PATH/cli.js" --summary --max-agents="$MAX_AGENTS" -- "$SESSION_DIR"

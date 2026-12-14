@@ -14,3 +14,15 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - run: npm test
+      - uses: ./
+        with:
+          directory: demo
+          max-agents: '4'
+      - id: over
+        continue-on-error: true
+        uses: ./
+        with:
+          directory: demo
+          max-agents: '3'
+      - name: Check budget failure
+        run: test "${{ steps.over.outcome }}" = failure

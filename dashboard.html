@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Threadfan · Agent map</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5ef;color:#142f29;font:16px system-ui,sans-serif}
+main{max-width:1100px;margin:auto;padding:28px clamp(16px,4vw,48px)}
+header,.bar,footer{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+header{padding-bottom:21px;border-bottom:1px solid #c7d2c7}
+strong{font-size:22px;letter-spacing:-1px}strong svg{vertical-align:middle;margin-right:9px}
+small,label,footer{font:600 12px ui-monospace,Consolas,monospace;letter-spacing:.04em}
+small,footer{color:#48665d}h1{font-size:clamp(32px,5vw,52px);letter-spacing:-.055em;margin:0}
+.bar{margin:28px 0 20px}select,input{font:inherit;background:white;color:inherit;padding:10px;border:1px solid #b7c6be;border-radius:8px;margin-left:6px}
+input{width:92px}section{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid #d6ded5;border-radius:16px;background:white}
+section div{padding:20px;border-left:1px solid #e3e9e2}section div:first-child{border:0}
+b{display:block;font-size:34px;letter-spacing:-1px;margin-top:4px}
+article{background:#102f2a;color:#e2f2e9;border-radius:18px;margin-top:16px;overflow:hidden}
+article .bar{padding:20px 24px;margin:0;border-bottom:1px solid #31514a}
+article input{background:#1c433b;color:white;border-color:#548276}
+#status{font:bold 14px ui-monospace,monospace;color:#b7f593}
+#status.warn{color:#ffc785}
+#map{overflow:auto;max-height:540px;background:radial-gradient(#31514a .9px,transparent 1px) 0 0/18px 18px}
+#map svg{display:block;margin:auto;font:600 13px ui-monospace,monospace}
+footer{margin-top:16px;line-height:1.6}p{color:#914212}p:empty{display:none}
+@media(max-width:640px){section{grid-template-columns:1fr 1fr}section div{padding:12px}section div:nth-child(3){border:0}article .bar{padding:16px}#map svg{min-width:570px}}
+</style>
+<main>
+<header><strong><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="8" fill="#123a30"/><path d="M7 15H14L22 7M14 15L22 23M14 15H23" stroke="#b7f593" fill="none" stroke-width="3"/></svg>Threadfan</strong><small id="source"></small></header>
+<div class="bar"><h1>Agent map</h1><label>Inspect<select id="tree"></select></label></div>
+<p id="warning" role="alert"></p>
+<section aria-label="Selected tree">
+<div><small>Subagents</small><b id="count"></b></div>
+<div><small>Max depth</small><b id="depth"></b></div>
+<div><small>Max direct</small><b id="peak"></b></div>
+<div><small>Leaf agents</small><b id="leaves"></b></div>
+</section>
+<article>
+<div class="bar"><span id="status" role="status"></span><label>Agent limit<input id="limit" type="number" min="0" step="1" placeholder="None"></label></div>
+<div id="map" tabindex="0" aria-label="Scrollable tree"></div>
+</article>
+<footer><span id="total"></span><span>Offline snapshot · IDs removed</span></footer>
+</main>
+<script>
+const report=/*REPORT*/
+const el=id=>document.getElementById(id)
+const picker=el('tree'),limit=el('limit')
+el('source').textContent=report.demo?'SYNTHETIC DEMO':'LOCAL SESSIONS'
+const plural=(n,word)=>n+' '+word+(n===1?'':'s')
+el('total').textContent=plural(report.trees.length,'tree')+' scanned · '+plural(report.skipped,'file')+' skipped'
+report.trees.forEach((tree,i)=>picker.add(new Option('Tree '+(i+1)+' · '+plural(tree.parents.length-1,'agent'),i)))
+limit.value=report.limit??''
+function budget(){
+  const t=report.trees[picker.value],n=t.parents.length-1
+  const over=limit.value!=='' && n>Number(limit.value)
+  el('status').className=over||!limit.validity.valid?'warn':''
+  el('status').textContent=!limit.validity.valid?'Enter a whole number ≥ 0':limit.value===''?'No limit set':
+    over?(n-Number(limit.value))+' over limit':n+' of '+limit.value+' agents used'
+}
+function render(){
+  const t=report.trees[picker.value],p=t.parents
+  const children=p.map(()=>[]),depth=[0],y=[]
+  for(let i=1;i<p.length;i++){children[p[i]].push(i);depth[i]=depth[p[i]]+1}
+  el('warning').textContent=[t.missing?'Root metadata missing.':'',report.skipped?'Some files could not be read.':'',p.length>500?'Showing the first 500 nodes. Totals cover the entire tree.':''].join(' ').trim()
+  el('count').textContent=p.length-1
+  el('peak').textContent=t.peak
+  el('depth').textContent=t.depth
+  el('leaves').textContent=children.slice(1).filter(a=>!a.length).length
+  const size=Math.min(p.length,500)
+  let lanes=0
+  for(let i=size-1;i>=0;i--){
+    const kids=children[i].filter(k=>k<size)
+    y[i]=kids.length?(y[kids[0]]+y[kids.at(-1)])/2:lanes++
+  }
+  const levels=Math.max(...depth.slice(0,size))+1
+  const width=Math.max(680,levels*210),height=Math.max(300,lanes*70+80)
+  let lines='',boxes=''
+  const x=i=>(depth[i]+.5)*width/levels
+  const row=i=>height/2+((lanes-1)/2-y[i])*70
+  for(let i=0;i<size;i++){
+    const a=x(i),b=row(i),j=p[i],label=i?'Agent '+String(i).padStart(2,'0'):t.missing?'Missing root':'Root'
+    if(i){
+      const mid=(a+x(j))/2
+      lines+='<path d="M'+x(j)+' '+row(j)+' C'+mid+' '+row(j)+' '+mid+' '+b+' '+a+' '+b+'"/>'
+    }
+    boxes+='<g transform="translate('+a+' '+b+')"><rect x="-66" y="-21" width="132" height="42" rx="10" fill="'+(i?'#204c42':'#b7f593')+'" stroke="#739d88"/><text text-anchor="middle" y="5" fill="'+(i?'#effbf1':'#133b30')+'">'+label+'</text></g>'
+  }
+  el('map').innerHTML='<svg role="img" aria-label="Agent connections" width="'+(levels<=3?'100%':width)+'" height="'+height+'" viewBox="0 0 '+width+' '+height+'"><g fill="none" stroke="#93cfae" stroke-width="2">'+lines+'</g>'+boxes+'</svg>'
+  budget()
+}
+picker.onchange=render
+limit.oninput=budget
+render()
+</script>
+</html>

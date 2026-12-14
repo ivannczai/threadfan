@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {mkdtempSync,writeFileSync,rmSync} from 'node:fs'
+import {mkdtempSync,writeFileSync,readFileSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {spawnSync} from 'node:child_process'
@@ -75,3 +75,25 @@ test('bundled demo works outside the checkout',()=>{
   assert.equal(JSON.parse(r.stdout).agents,4)
 })
 test('demo rejects explicit directories',t=>rejected(check(t,sample,'--demo')))
+test('offline dashboard redacts IDs and never overwrites files',t=>{
+  const dir=mkdtempSync(join(tmpdir(),'report-'))
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  const path=join(dir,'tree.html')
+  const r=check(t,[...sample,meta('SECRET','b')],'--html',path,'--max-agents','3')
+  assert.equal(r.status,2)
+  const html=readFileSync(path,'utf8')
+  assert.doesNotMatch(html,/SECRET|https?:\/\//)
+  assert.match(html,/"parents":\[-1,0,0,1,2\]/)
+  assert.equal(check(t,sample,'--html',path).status,1)
+  assert.equal(readFileSync(path,'utf8'),html)
+})
+test('report indicates missing parents and skipped files',t=>{
+  const dir=mkdtempSync(join(tmpdir(),'report-'))
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  const path=join(dir,'tree.html')
+  const r=check(t,[meta('x','y'),'bad'],'--html',path)
+  assert.equal(r.status,1)
+  const html=readFileSync(path,'utf8')
+  assert.match(html,/"missing":true/)
+  assert.match(html,/"skipped":1/)
+})
