@@ -64,7 +64,14 @@ function main() {
     root:{type:'string'},json:{type:'boolean'},help:{type:'boolean'},'max-agents':{type:'string'},
     summary:{type:'boolean'},demo:{type:'boolean'},html:{type:'string'}
   }})
-  if (values.help) return console.log(usage)
+  if (values.help) return console.log(`${usage}
+
+Exit codes:
+  0  All reported trees are complete and within the limit.
+  1  Invalid input, incomplete report, or output error (even if over budget).
+  2  Complete report with a tree over the agent limit.
+
+Try: threadfan --demo --summary`)
   const dir = values.demo ? join(import.meta.dirname,'demo') : positionals[0]
   const limit = values['max-agents']
   if (positionals.length!==(values.demo ? 0 : 1) || !lstatSync(dir).isDirectory() ||
