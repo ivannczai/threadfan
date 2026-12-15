@@ -16,6 +16,16 @@ function check(t,lines,...flags) {
   assert.doesNotMatch(r.stdout+r.stderr,/SECRET/)
   return r
 }
+test('help explains exit codes and shows a demo without a directory', ()=>{
+  const r=spawnSync(process.execPath,['cli.js','--help'],{encoding:'utf8'})
+  assert.equal(r.status,0)
+  assert.equal(r.stderr,'')
+  assert.match(r.stdout,/Exit codes:/)
+  assert.match(r.stdout,/^  0  All reported trees are complete and within the limit\.$/m)
+  assert.match(r.stdout,/^  1  Invalid input, incomplete report, or output error \(even if over budget\)\.$/m)
+  assert.match(r.stdout,/^  2  Complete report with a tree over the agent limit\.$/m)
+  assert.match(r.stdout,/^Try: threadfan --demo --summary$/m)
+})
 const sample=[meta('root'),meta('a','root'),meta('b','root'),meta('c','a')]
 test('deduplicates files and ignores copied history', t=>{
   const r=check(t,[...sample,meta('a','root'),meta('b','root')+'\n'+meta('x')],'--json','--max-agents','3')
