@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {mkdtempSync,writeFileSync,readFileSync,rmSync} from 'node:fs'
+import {mkdtempSync,mkdirSync,writeFileSync,readFileSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {spawnSync} from 'node:child_process'
@@ -61,6 +61,23 @@ test('summary omits identifiers and preserves limits',t=>{
   assert.equal(r.status,2)
   assert.deepEqual(JSON.parse(r.stdout),{
     trees:2,agents:3,maxAgents:3,maxDepth:2,maxDirect:2,overLimit:1,incomplete:0,skipped:0
+  })
+})
+test('discovers rollouts across nested date directories and ignores other files',t=>{
+  const dir=mkdtempSync(join(tmpdir(),'threadfan-'))
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  const first=join(dir,'2026','12','13')
+  const second=join(dir,'2026','12','14')
+  mkdirSync(first,{recursive:true})
+  mkdirSync(second,{recursive:true})
+  writeFileSync(join(first,'rollout-root.jsonl'),meta('root'))
+  writeFileSync(join(second,'rollout-child.jsonl'),meta('child','root'))
+  writeFileSync(join(second,'notes.txt'),'not JSONL')
+  const r=spawnSync(process.execPath,['cli.js',dir,'--summary','--json'],{encoding:'utf8'})
+  assert.equal(r.status,0)
+  assert.equal(r.stderr,'')
+  assert.deepEqual(JSON.parse(r.stdout),{
+    trees:1,agents:1,maxAgents:1,maxDepth:1,maxDirect:1,overLimit:0,incomplete:0,skipped:0
   })
 })
 test('text summary excludes IDs for incomplete reports',t=>{
